@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.carshot_taupe.twa",
+        "sha256_cert_fingerprints": ["B0:E0:BE:0B:FD:93:2B:E7:4E:89:8C:A2:10:BF:1C:AB:99:54:62:9C:BE:FC:D7:B4:9E:D1:3D:B9:19:D4:77:1A"]
+      }
+    }]
