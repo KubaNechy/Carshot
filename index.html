@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>CarShot</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #141414;
+      --border: #222222;
+      --text: #f5f5f5;
+      --muted: #8a8a8a;
+      --primary: #3b82f6;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+    /* Navigace */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(0,0,0,0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.5px; cursor: pointer; }
+    .brand span { color: var(--accent); }
+
+    nav { display: flex; gap: 6px; overflow-x: auto; }
+    nav button {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 7px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    nav button.active { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
+    .info-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #ffffff; color: #000000; border: none;
+      font-weight: 800; font-size: 0.95rem; font-family: Georgia, serif;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+
+    main { max-width: 960px; margin: 0 auto; padding: 20px 16px 80px; }
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Tlačítka */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: 0.95rem;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #000; }
+    .btn-danger { background: rgba(239,68,68,0.15); border-color: var(--danger); color: #fca5a5; }
+    .btn:disabled { opacity: 0.45; pointer-events: none; }
+
+    /* Domů */
+    .hero {
+      min-height: 72vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+      padding: 20px 4px;
+    }
+    .hero h1 { font-size: clamp(2.4rem, 7vw, 4rem); font-weight: 800; letter-spacing: -1.5px; line-height: 1.05; margin-bottom: 14px; }
+    .hero p { color: var(--muted); font-size: 1.05rem; max-width: 480px; line-height: 1.5; margin-bottom: 28px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+
+    /* Hledáček */
+    .viewfinder-wrap {
+      position: relative; width: 100%; aspect-ratio: 4/3; max-height: 62vh;
+      background: #050505; border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    }
+    video, #fallbackPreview { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .grid-overlay {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+    }
+    .low-angle-line {
+      position: absolute; left: 0; right: 0; top: 62%; border-top: 1px dashed rgba(245,158,11,0.55);
+      pointer-events: none;
+    }
+    .coach-banner {
+      position: absolute; bottom: 12px; left: 12px; right: 12px;
+      background: rgba(0,0,0,0.82); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 14px; font-size: 0.9rem; line-height: 1.4;
+    }
+    .cam-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+
+    .result-box {
+      margin-top: 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: none;
+    }
+    .result-box.visible { display: block; }
+
+    /* Editor */
+    .dropzone {
+      border: 1.5px dashed var(--border); border-radius: 16px; padding: 28px;
+      text-align: center; color: var(--muted); cursor: pointer; background: var(--surface);
+      margin-bottom: 16px;
+    }
+    .canvas-container {
+      position: relative; width: 100%; background: #050505; border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; display: flex; justify-content: center; touch-action: none;
+    }
+    #editorCanvas { max-width: 100%; max-height: 55vh; display: block; }
+    .controls-panel {
+      margin-top: 16px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: grid; gap: 14px;
+    }
+    .slider-row { display: grid; gap: 6px; }
+    .slider-row label { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 0.82rem; cursor: pointer;
+    }
+    .chip.active { border-color: var(--primary); background: rgba(59,130,246,0.2); }
+
+    /* Garáž */
+    .garage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
+    .car-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; cursor: pointer;
+    }
+    .car-card img { width: 100%; height: 170px; object-fit: cover; display: block; background: #050505; }
+    .car-card-body { padding: 12px 14px; }
+    .car-card-body h3 { font-size: 1rem; margin-bottom: 4px; }
+    .car-card-body p { font-size: 0.85rem; color: var(--muted); }
+
+    /* Modaly */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      max-width: 480px; width: 100%; padding: 20px; max-height: 88vh; overflow-y: auto;
+    }
+    .modal h2 { margin-bottom: 12px; font-size: 1.25rem; }
+    .form-group { margin-bottom: 12px; display: grid; gap: 6px; }
+    .form-group label { font-size: 0.85rem; color: var(--muted); }
+    .form-group input, .form-group textarea {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 10px; font-size: 0.95rem;
+    }
+    .info-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .info-item:last-child { border-bottom: none; }
+    .info-item strong { display: block; margin-bottom: 3px; color: #fff; }
+    .info-item span { font-size: 0.88rem; color: var(--muted); line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand" onclick="switchTab('home')">Car<span>Shot</span></div>
+  <nav>
+    <button class="active" data-tab="home" onclick="switchTab('home')">Domů</button>
+    <button data-tab="camera" onclick="switchTab('camera')">Hledáček</button>
+    <button data-tab="editor" onclick="switchTab('editor')">Úpravy</button>
+    <button data-tab="garage" onclick="switchTab('garage')">Garáž</button>
+  </nav>
+  <button class="info-btn" onclick="openModal('infoModal')" title="Vysvětlivky">i</button>
+</header>
+
+<main>
+  <!-- 1. DOMŮ -->
+  <section id="home" class="section active">
+    <div class="hero">
+      <h1>Foť auta<br>jako profík.</h1>
+      <p>Živý hledáček s hlasovým koučem, okamžité určení modelu, rozmazání SPZ a osobní digitální garáž.</p>
+      <div class="hero-actions">
+        <button class="btn btn-accent" onclick="switchTab('camera')">Otevřít hledáček</button>
+        <button class="btn btn-primary" onclick="switchTab('editor')">Upravit fotku</button>
+        <button class="btn" onclick="switchTab('garage')">Moje garáž</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. HLEDÁČEK -->
+  <section id="camera" class="section">
+    <div class="viewfinder-wrap">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <img id="fallbackPreview" style="display:none;" alt="Náhled" />
+      <div class="grid-overlay"></div>
+      <div class="low-angle-line"></div>
+      <div class="coach-banner" id="coachBanner">Namiř kameru na auto. Linka ukazuje ideální výšku světlometů.</div>
+    </div>
+
+    <div class="cam-controls">
+      <button class="btn btn-accent" onclick="captureAndIdentify()">Vyfotit a určit auto</button>
+      <button class="btn btn-primary" onclick="askLiveCoach()">Poradit s záběrem</button>
+      <button class="btn" id="voiceToggleBtn" onclick="toggleVoice()">Hlas: Zapnuto</button>
+      <label class="btn" style="cursor:pointer;">
+        Nahrát fotku
+        <input type="file" accept="image/*" hidden onchange="loadCameraFallback(event)" />
+      </label>
+    </div>
+
+    <div id="spotterResult" class="result-box"></div>
+  </section>
+
+  <!-- 3. ÚPRAVY -->
+  <section id="editor" class="section">
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('editorFileInput').click()">
+      Klikni nebo sem přetáhni fotku k úpravě
+      <input type="file" id="editorFileInput" accept="image/*" hidden onchange="handleEditorFile(event)" />
+    </div>
+
+    <div class="canvas-container">
+      <canvas id="editorCanvas"></canvas>
+    </div>
+
+    <div class="controls-panel">
+      <div class="slider-row">
+        <label><span>Jas</span><span id="valBrightness">100%</span></label>
+        <input type="range" id="brightness" min="50" max="150" value="100" oninput="renderEditor()" />
+      </div>
+      <div class="slider-row">
+        <label><span>Kontrast</span><span id="valContrast">100%</span></label>
+        <input type="range" id="contrast" min="50" max="150" value="100" oninput="renderEditor()" />
+      </div>
+      <div class="slider-row">
+        <label><span>Saturace</span><span id="valSaturate">100%</span></label>
+        <input type="range" id="saturate" min="0" max="180" value="100" oninput="renderEditor()" />
+      </div>
+
+      <div class="filter-chips">
+        <button class="chip active" onclick="setFilter('none', this)">Originál</button>
+        <button class="chip" onclick="setFilter('vivid', this)">Vivid</button>
+        <button class="chip" onclick="setFilter('contrast', this)">Kontrastní</button>
+        <button class="chip" onclick="setFilter('cold', this)">Studený</button>
+        <button class="chip" onclick="setFilter('warm', this)">Teplý</button>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn" id="plateSelectBtn" onclick="togglePlateMode()">Vybrat oblast SPZ</button>
+        <button class="btn btn-accent" id="applyBlurBtn" onclick="blurSelectedPlate()" disabled>Rozmazat označené</button>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--border); padding-top:12px;">
+        <button class="btn" onclick="resetEditor()">Reset</button>
+        <button class="btn btn-primary" onclick="downloadEdited()">Stáhnout fotku</button>
+        <button class="btn btn-accent" onclick="sendEditorToGarage()">Přidat do garáže</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. GARÁŽ -->
+  <section id="garage" class="section">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2>Moje garáž</h2>
+      <button class="btn btn-accent" onclick="openAddCarModal()">+ Přidat auto</button>
+    </div>
+    <div class="garage-grid" id="garageGrid"></div>
+  </section>
+</main>
+
+<!-- MODAL: VYSVĚTLIVKY (i) -->
+<div class="modal-backdrop" id="infoModal" onclick="if(event.target===this) closeModal('infoModal')">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h2>Jak CarShot funguje</h2>
+      <button class="btn" style="padding:6px 12px;" onclick="closeModal('infoModal')">Zavřít</button>
+    </div>
+    <div class="info-item">
+      <strong>Hledáček a Foto-kouč</strong>
+      <span>Živý náhled s kompoziční mřížkou a linkou pro nízký úhel. Při focení radí s kompozicí hlasem a po vyfocení sám určí značku, model i generaci auta.</span>
+    </div>
+    <div class="info-item">
+      <strong>Úpravy a rozmazání SPZ</strong>
+      <span>Umožňuje doladit světlo a barvy. Tlačítkem „Vybrat oblast SPZ“ označíš prstem nebo myší značku a jedním kliknutím ji trvale rozmažeš.</span>
+    </div>
+    <div class="info-item">
+      <strong>Garáž</strong>
+      <span>Osobní sbírka uložená přímo v telefonu. Každý úlovek z hledáčku nebo editoru se ti uloží i s technickými údaji.</span>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PŘIDAT AUTO -->
+<div class="modal-backdrop" id="addCarModal" onclick="if(event.target===this) closeModal('addCarModal')">
+  <div class="modal">
+    <h2>Uložit do garáže</h2>
+    <div class="form-group"><label>Značka</label><input id="carMake" placeholder="např. Škoda" /></div>
+    <div class="form-group"><label>Model a generace</label><input id="carModel" placeholder="např. Octavia RS" /></div>
+    <div class="form-group"><label>Rok</label><input id="carYear" placeholder="např. 2022" /></div>
+    <div class="form-group"><label>Barva</label><input id="carColor" placeholder="např. Černá" /></div>
+    <div class="form-group"><label>Poznámka</label><textarea id="carNote" rows="2" placeholder="Kde jsi ho potkal, úpravy..."></textarea></div>
+    <div class="form-group"><label>Fotka</label><input type="file" id="carFileInput" accept="image/*" onchange="handleGarageFile(event)" /></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+      <button class="btn" onclick="closeModal('addCarModal')">Zrušit</button>
+      <button class="btn btn-accent" onclick="saveCar()">Uložit</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DETAIL AUTA -->
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeModal('detailModal')">
+  <div class="modal" id="detailModalBody"></div>
+</div>
+
+<script>
+  // Registrace Service Workeru pro PWA a Google Play
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+
+  let cameraStream = null;
+  let voiceEnabled = true;
+  let pendingGarageImage = '';
+  let lastDetectedCar = null;
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    const navBtn = document.querySelector(`nav button[data-tab="${tabId}"]`);
+    if (navBtn) navBtn.classList.add('active');
+
+    if (tabId === 'camera') startCamera();
+    else stopCamera();
+
+    if (tabId === 'garage') renderGarage();
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  // Hlasový výstup
+  function speak(text) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'cs-CZ';
+    u.rate = 1.04;
+    window.speechSynthesis.speak(u);
+  }
+
+  function toggleVoice() {
+    voiceEnabled = !voiceEnabled;
+    document.getElementById('voiceToggleBtn').textContent = `Hlas: ${voiceEnabled ? 'Zapnuto' : 'Vypnuto'}`;
+    if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  // Kamera
+  async function startCamera() {
+    const video = document.getElementById('cameraVideo');
+    const fallback = document.getElementById('fallbackPreview');
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+        audio: false
+      });
+      video.srcObject = cameraStream;
+      video.style.display = 'block';
+      fallback.style.display = 'none';
+    } catch (e) {
+      document.getElementById('coachBanner').textContent = 'Kamera není dostupná – můžeš nahrát fotku tlačítkem níže.';
+    }
+  }
+
+  function stopCamera() {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(t => t.stop());
+      cameraStream = null;
+    }
+  }
+
+  function loadCameraFallback(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      stopCamera();
+      const video = document.getElementById('cameraVideo');
+      const fallback = document.getElementById('fallbackPreview');
+      video.style.display = 'none';
+      fallback.src = ev.target.result;
+      fallback.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function grabViewfinderFrame() {
+    const c = document.createElement('canvas');
+    const video = document.getElementById('cameraVideo');
+    const fallback = document.getElementById('fallbackPreview');
+    if (video.style.display !== 'none' && video.videoWidth > 0) {
+      c.width = 800;
+      c.height = Math.round((video.videoHeight / video.videoWidth) * 800);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    } else if (fallback.src) {
+      c.width = 800;
+      c.height = Math.round((fallback.naturalHeight / fallback.naturalWidth) * 800) || 600;
+      c.getContext('2d').drawImage(fallback, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    }
+    return null;
+  }
+
+  async function callAnalyzeAPI(dataUrl, prompt, systemInstruction) {
+    const base64 = dataUrl.split(',')[1];
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: base64, prompt, systemInstruction })
+    });
+    if (!res.ok) throw new Error('API chyba');
+    const data = await res.json();
+    return data.text;
+  }
+
+  async function askLiveCoach() {
+    const frame = grabViewfinderFrame();
+    if (!frame) return;
+    const banner = document.getElementById('coachBanner');
+    banner.textContent = 'Vyhodnocuji záběr...';
+    try {
+      const tip = await callAnalyzeAPI(
+        frame,
+        'Poraď jednou krátkou českou větou (max 15 slov), jak zlepšit úhel, světlo nebo natočení kol u tohoto záběru auta.',
+        'Jsi zkušený fotograf aut. Mluv přirozeně, stručně a česky.'
+      );
+      banner.textContent = tip;
+      speak(tip);
+    } catch {
+      const offlineTip = 'Klesni o 20 cm níž na úroveň světel a natoč přední kola k sobě.';
+      banner.textContent = offlineTip;
+      speak(offlineTip);
+    }
+  }
+
+  async function captureAndIdentify() {
+    const frame = grabViewfinderFrame();
+    if (!frame) return;
+    const box = document.getElementById('spotterResult');
+    box.classList.add('visible');
+    box.innerHTML = 'Určuji model auta...';
+
+    try {
+      const raw = await callAnalyzeAPI(
+        frame,
+        'Identifikuj auto na fotce. Odpověz čistým JSONem bez markdownu: {"make":"Značka","model":"Model a generace","year":"Rok","color":"Barva","tip":"Jedna konkrétní rada jak toto auto vyfotit"}',
+        'Jsi automobilový znalec. Odpovídej pouze platným JSON objektem v češtině.'
+      );
+      const clean = raw.replace(/```json|```/g, '').trim();
+      const car = JSON.parse(clean);
+      lastDetectedCar = { ...car, image: frame };
+      box.innerHTML = `
+        <strong style="font-size:1.1rem;">${car.make} ${car.model}</strong>
+        <p style="color:var(--muted); font-size:0.9rem; margin:4px 0 10px;">Rok: ${car.year} • Barva: ${car.color}</p>
+        <p style="font-size:0.92rem; margin-bottom:12px;">Tip: ${car.tip}</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-accent" onclick="saveDetectedToGarage()">Uložit do garáže</button>
+          <button class="btn btn-primary" onclick="openDetectedInEditor()">Upravit v editoru</button>
+        </div>
+      `;
+      speak(`${car.make} ${car.model}. ${car.tip}`);
+    } catch {
+      lastDetectedCar = { make: '', model: '', year: '', color: '', tip: '', image: frame };
+      box.innerHTML = `
+        <p style="margin-bottom:10px;">Snímek je uložen. Bez připojení k serveru zadej model ručně nebo fotku uprav.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-accent" onclick="saveDetectedToGarage()">Uložit do garáže</button>
+          <button class="btn btn-primary" onclick="openDetectedInEditor()">Upravit v editoru</button>
+        </div>
+      `;
+    }
+  }
+
+  function saveDetectedToGarage() {
+    if (!lastDetectedCar) return;
+    pendingGarageImage = lastDetectedCar.image;
+    document.getElementById('carMake').value = lastDetectedCar.make || '';
+    document.getElementById('carModel').value = lastDetectedCar.model || '';
+    document.getElementById('carYear').value = lastDetectedCar.year || '';
+    document.getElementById('carColor').value = lastDetectedCar.color || '';
+    document.getElementById('carNote').value = lastDetectedCar.tip || '';
+    openModal('addCarModal');
+  }
+
+  function openDetectedInEditor() {
+    if (!lastDetectedCar) return;
+    loadImageToEditor(lastDetectedCar.image);
+    switchTab('editor');
+  }
+
+  // CANVAS EDITOR + ROZMAZÁNÍ SPZ
+  const canvas = document.getElementById('editorCanvas');
+  const ctx = canvas.getContext('2d');
+  let baseCanvas = document.createElement('canvas');
+  let baseCtx = baseCanvas.getContext('2d');
+  let currentFilter = 'none';
+  let plateMode = false;
+  let selection = null;
+  let isDragging = false;
+  let startX = 0, startY = 0;
+
+  // Drag & drop
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = '#3b82f6'; });
+  dz.addEventListener('dragleave', () => { dz.style.borderColor = '#222222'; });
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.style.borderColor = '#222222';
+    if (e.dataTransfer.files[0]) readEditorFile(e.dataTransfer.files[0]);
+  });
+
+  function handleEditorFile(e) {
+    if (e.target.files[0]) readEditorFile(e.target.files[0]);
+  }
+
+  function readEditorFile(file) {
+    const reader = new FileReader();
+    reader.onload = ev => loadImageToEditor(ev.target.result);
+    reader.readAsDataURL(file);
+  }
+
+  function loadImageToEditor(src) {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1280;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      baseCanvas.width = Math.round(img.width * scale);
+      baseCanvas.height = Math.round(img.height * scale);
+      canvas.width = baseCanvas.width;
+      canvas.height = baseCanvas.height;
+      baseCtx.drawImage(img, 0, 0, baseCanvas.width, baseCanvas.height);
+      selection = null;
+      document.getElementById('applyBlurBtn').disabled = true;
+      renderEditor();
+    };
+    img.src = src;
+  }
+
+  function setFilter(name, btn) {
+    currentFilter = name;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    renderEditor();
+  }
+
+  function getFilterString() {
+    const b = document.getElementById('brightness').value;
+    const c = document.getElementById('contrast').value;
+    const s = document.getElementById('saturate').value;
+    document.getElementById('valBrightness').textContent = b + '%';
+    document.getElementById('valContrast').textContent = c + '%';
+    document.getElementById('valSaturate').textContent = s + '%';
+
+    let extra = '';
+    if (currentFilter === 'vivid') extra = ' saturate(135%) contrast(112%)';
+    if (currentFilter === 'contrast') extra = ' contrast(130%) brightness(96%)';
+    if (currentFilter === 'cold') extra = ' hue-rotate(12deg) saturate(105%)';
+    if (currentFilter === 'warm') extra = ' sepia(18%) saturate(118%)';
+
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)${extra}`;
+  }
+
+  function renderEditor() {
+    if (!baseCanvas.width) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.filter = getFilterString();
+    ctx.drawImage(baseCanvas, 0, 0);
+    ctx.filter = 'none';
+
+    if (selection && selection.w > 4 && selection.h > 4) {
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = Math.max(2, canvas.width / 300);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+      ctx.setLineDash([]);
+    }
+  }
+
+  function togglePlateMode() {
+    plateMode = !plateMode;
+    const btn = document.getElementById('plateSelectBtn');
+    btn.classList.toggle('btn-primary', plateMode);
+    btn.textContent = plateMode ? 'Označ SPZ na fotce...' : 'Vybrat oblast SPZ';
+  }
+
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height
+    };
+  }
+
+  function onPointerDown(e) {
+    if (!plateMode || !baseCanvas.width) return;
+    isDragging = true;
+    const pos = getCanvasCoords(e);
+    startX = pos.x;
+    startY = pos.y;
+    selection = { x: startX, y: startY, w: 0, h: 0 };
+  }
+
+  function onPointerMove(e) {
+    if (!isDragging) return;
+    const pos = getCanvasCoords(e);
+    selection = {
+      x: Math.min(startX, pos.x),
+      y: Math.min(startY, pos.y),
+      w: Math.abs(pos.x - startX),
+      h: Math.abs(pos.y - startY)
+    };
+    renderEditor();
+  }
+
+  function onPointerUp() {
+    if (!isDragging) return;
+    isDragging = false;
+    if (selection && selection.w > 6 && selection.h > 6) {
+      document.getElementById('applyBlurBtn').disabled = false;
+    }
+  }
+
+  canvas.addEventListener('mousedown', onPointerDown);
+  canvas.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+  canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+  canvas.addEventListener('touchmove', onPointerMove, { passive: true });
+  window.addEventListener('touchend', onPointerUp);
+
+  function blurSelectedPlate() {
+    if (!selection) return;
+    const { x, y, w, h } = selection;
+    const temp = document.createElement('canvas');
+    temp.width = baseCanvas.width;
+    temp.height = baseCanvas.height;
+    const tCtx = temp.getContext('2d');
+    tCtx.filter = 'blur(18px)';
+    tCtx.drawImage(baseCanvas, 0, 0);
+
+    baseCtx.save();
+    baseCtx.beginPath();
+    baseCtx.rect(x, y, w, h);
+    baseCtx.clip();
+    baseCtx.drawImage(temp, 0, 0);
+    baseCtx.restore();
+
+    selection = null;
+    plateMode = false;
+    document.getElementById('plateSelectBtn').classList.remove('btn-primary');
+    document.getElementById('plateSelectBtn').textContent = 'Vybrat oblast SPZ';
+    document.getElementById('applyBlurBtn').disabled = true;
+    renderEditor();
+  }
+
+  function resetEditor() {
+    document.getElementById('brightness').value = 100;
+    document.getElementById('contrast').value = 100;
+    document.getElementById('saturate').value = 100;
+    currentFilter = 'none';
+    selection = null;
+    document.querySelectorAll('.chip').forEach((c, i) => c.classList.toggle('active', i === 0));
+    renderEditor();
+  }
+
+  function downloadEdited() {
+    if (!baseCanvas.width) return;
+    selection = null;
+    renderEditor();
+    const a = document.createElement('a');
+    a.download = `carshot-${Date.now()}.jpg`;
+    a.href = canvas.toDataURL('image/jpeg', 0.92);
+    a.click();
+  }
+
+  function sendEditorToGarage() {
+    if (!baseCanvas.width) return;
+    selection = null;
+    renderEditor();
+    pendingGarageImage = canvas.toDataURL('image/jpeg', 0.8);
+    openAddCarModal(true);
+  }
+
+  // GARÁŽ (localStorage)
+  function getCars() {
+    try { return JSON.parse(localStorage.getItem('carshot_garage') || '[]'); }
+    catch { return []; }
+  }
+
+  function openAddCarModal(keepImage = false) {
+    if (!keepImage) pendingGarageImage = '';
+    openModal('addCarModal');
+  }
+
+  function handleGarageFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const scale = Math.min(1, 900 / img.width);
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        pendingGarageImage = c.toDataURL('image/jpeg', 0.8);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function saveCar() {
+    const cars = getCars();
+    cars.unshift({
+      id: Date.now(),
+      make: document.getElementById('carMake').value.trim() || 'Neznámá značka',
+      model: document.getElementById('carModel').value.trim() || 'Model',
+      year: document.getElementById('carYear').value.trim() || '—',
+      color: document.getElementById('carColor').value.trim() || '—',
+      note: document.getElementById('carNote').value.trim(),
+      image: pendingGarageImage
+    });
+    localStorage.setItem('carshot_garage', JSON.stringify(cars));
+    closeModal('addCarModal');
+    switchTab('garage');
+  }
+
+  function renderGarage() {
+    const grid = document.getElementById('garageGrid');
+    const cars = getCars();
+    if (!cars.length) {
+      grid.innerHTML = '<p style="color:var(--muted);">Zatím tu nemáš žádné auto.</p>';
+      return;
+    }
+    grid.innerHTML = cars.map(car => `
+      <div class="car-card" onclick="openCarDetail(${car.id})">
+        ${car.image ? `<img src="${car.image}" alt="${car.make}" />` : ''}
+        <div class="car-card-body">
+          <h3>${car.make} ${car.model}</h3>
+          <p>${car.year} • ${car.color}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openCarDetail(id) {
+    const car = getCars().find(c => c.id === id);
+    if (!car) return;
+    document.getElementById('detailModalBody').innerHTML = `
+      ${car.image ? `<img src="${car.image}" style="width:100%; border-radius:12px; margin-bottom:12px;" />` : ''}
+      <h2>${car.make} ${car.model}</h2>
+      <p style="color:var(--muted); margin-bottom:10px;">Rok: ${car.year} • Barva: ${car.color}</p>
+      ${car.note ? `<p style="margin-bottom:16px; line-height:1.45;">${car.note}</p>` : ''}
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button class="btn btn-danger" onclick="deleteCar(${car.id})">Smazat</button>
+        <button class="btn" onclick="closeModal('detailModal')">Zavřít</button>
+      </div>
+    `;
+    openModal('detailModal');
+  }
+
+  function deleteCar(id) {
+    const cars = getCars().filter(c => c.id !== id);
+    localStorage.setItem('carshot_garage', JSON.stringify(cars));
+    closeModal('detailModal');
+    renderGarage();
+  }
+</script>
+</body>
+</html>
