@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carshot-v2';
+const CACHE_NAME = 'carshot-v3';
 const ASSETS = [
   '/',
   '/index.html',
